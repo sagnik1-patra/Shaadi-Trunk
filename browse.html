@@ -1,0 +1,124 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Browse — ShaadiTrunk</title>
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+  <header class="header">
+    <div class="container bar">
+      <div class="brand"><span class="logo">✨</span><span class="name">Shaadi<span class="accent">Trunk</span></span></div>
+      <div class="search"><input id="q" placeholder="Search lehenga, sherwani, jewelry..."/></div>
+      <nav class="actions">
+        <a class="btn" href="trunk.html"><i class="ri-shopping-bag-3-line"></i> Trunk <span class="counter trunk-counter">0</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container section">
+    <h2>Browse</h2>
+    <div class="filters">
+      <label><i class="ri-filter-3-line"></i></label>
+      <select id="f-cat"></select>
+      <select id="f-city"></select>
+      <select id="f-sort">
+        <option value="reco">Sort: Recommended</option>
+        <option value="price-asc">Price: Low → High</option>
+        <option value="price-desc">Price: High → Low</option>
+      </select>
+      <input id="f-min" type="number" placeholder="Min ₹" min="0" style="width:120px"/>
+      <input id="f-max" type="number" placeholder="Max ₹" min="0" style="width:120px"/>
+      <button class="btn ghost" id="f-clear"><i class="ri-eraser-line"></i> Clear</button>
+      <span class="pill"><i class="ri-shopping-bag-3-line"></i> Trunk: <strong><span class="trunk-counter">0</span>/5</strong></span>
+    </div>
+    <div class="grid" id="list"></div>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const initialCat = params.get('cat') || 'All';
+    const initialCity = params.get('city') || 'All';
+
+    // Populate filters
+    const selCat = document.getElementById('f-cat');
+    const selCity = document.getElementById('f-city');
+    selCat.innerHTML = CATEGORIES.map(c=>`<option value="${c.name}">${c.name}</option>`).join('');
+    selCity.innerHTML = CITIES.map(c=>`<option value="${c}">${c}</option>`).join('');
+    selCat.value = initialCat;
+    selCity.value = initialCity;
+
+    const list = document.getElementById('list');
+    function render(){
+      const q = (document.getElementById('q').value||'').toLowerCase();
+      const cat = selCat.value || 'All';
+      const city = selCity.value || 'All';
+      const min = Number(document.getElementById('f-min').value||0);
+      const max = Number(document.getElementById('f-max').value||1e9);
+      const sort = document.getElementById('f-sort').value;
+
+      let items = INVENTORY.filter(p=>{
+        const inQ = (p.title+p.designer+p.category).toLowerCase().includes(q);
+        const inCat = (cat==='All'||p.category===cat);
+        const inCity = (city==='All'||p.city.includes(city));
+        const price = p.rental_tiers[0].price;
+        return inQ && inCat && inCity && price>=min && price<=max;
+      });
+
+      if(sort==='price-asc') items.sort((a,b)=>a.rental_tiers[0].price-b.rental_tiers[0].price);
+      if(sort==='price-desc') items.sort((a,b)=>b.rental_tiers[0].price-a.rental_tiers[0].price);
+
+      list.innerHTML='';
+      items.forEach(p=>{
+        const card = document.createElement('div');
+        const favActive = ST.favs.includes(p.id) ? 'active' : '';
+        card.className='card reveal';
+        card.innerHTML = `
+          <div class="media">
+            <img src="${p.variants[0].img}" alt="${p.title}"/>
+            <button class="fav ${favActive}" data-fav="${p.id}" title="Favourite"><i class="ri-heart-3-line"></i></button>
+          </div>
+          <div class="body">
+            <div class="title">${p.title}</div>
+            <div class="sub"><i class="${p.icon}"></i> ${p.category} • by ${p.designer}</div>
+            <div class="foot">
+              <span class="price">from ₹${p.rental_tiers[0].price}</span>
+              <div style="display:flex;gap:.4rem">
+                <a class="btn ghost" href="product.html?id=${p.id}"><i class="ri-eye-line"></i> View</a>
+                <button class="btn" data-add="${p.id}"><i class="ri-add-line"></i> Add</button>
+              </div>
+            </div>
+          </div>`;
+        card.addEventListener('click', (e)=>{
+          if(e.target.closest('[data-add]')){ addToTrunk(p.id); render(); }
+          if(e.target.closest('[data-fav]')){ toggleFav(p.id); card.querySelector('[data-fav]').classList.toggle('active'); }
+        });
+        list.appendChild(card);
+      });
+      updateTrunkCounter();
+    }
+    document.getElementById('q').addEventListener('input', render);
+    selCat.addEventListener('change', render);
+    selCity.addEventListener('change', render);
+    document.getElementById('f-min').addEventListener('input', render);
+    document.getElementById('f-max').addEventListener('input', render);
+    document.getElementById('f-sort').addEventListener('change', render);
+    document.getElementById('f-clear').addEventListener('click', ()=>{
+      document.getElementById('q').value=''; selCat.value='All'; selCity.value='All';
+      document.getElementById('f-min').value=''; document.getElementById('f-max').value=''; document.getElementById('f-sort').value='reco';
+      render();
+    });
+    render();
+  </script>
+
+  <div class="container tiny muted" style="padding-bottom:1rem">
+    Product photos via <a href="https://unsplash.com/license" target="_blank" rel="noopener">Unsplash</a> (free license). Images are illustrative.
+  </div>
+
+</body>
+</html>

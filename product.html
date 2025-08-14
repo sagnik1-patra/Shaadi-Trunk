@@ -1,0 +1,144 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Product — ShaadiTrunk</title>
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+  <header class="header">
+    <div class="container bar">
+      <div class="brand"><span class="logo">✨</span><span class="name">Shaadi<span class="accent">Trunk</span></span></div>
+      <div class="search"><input id="q" placeholder="Search"/></div>
+      <nav class="actions">
+        <a class="btn ghost" id="btn-share"><i class="ri-share-forward-line"></i> Share</a>
+        <a class="btn" href="trunk.html"><i class="ri-shopping-bag-3-line"></i> Trunk <span class="counter trunk-counter">0</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container section">
+    <div class="product" id="product"></div>
+  </main>
+
+  <div id="size-modal" class="modal" aria-hidden="true">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3>Size Guide</h3>
+        <button class="btn icon" id="close-size"><i class="ri-close-line"></i></button>
+      </div>
+      <img src="https://images.unsplash.com/photo-1585085632261-77dfe08b9775?w=1200&q=80" alt="Measurement guide"/>
+      <p class="muted">Use a soft tape for bust, waist, and hip. For height, measure without heels.</p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" aria-live="polite" aria-atomic="true"></div>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script src="calendar.js"></script>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const id = Number(params.get('id')) || INVENTORY[0].id;
+    const p = findProduct(id);
+    const root = document.getElementById('product');
+
+    let selectedTier = p.rental_tiers[0];
+    let selectedVariant = p.variants[0];
+    let selectedColor = (p.colors && p.colors[0]) || null;
+
+    function tierBtn(t){ return \`<span class="tier \${t.days===selectedTier.days?'active':''}" data-days="\${t.days}">\${t.days} days • ₹\${t.price}</span>\`; }
+
+    function render(){
+      root.innerHTML = \`
+        <div>
+          <div class="gallery reveal">
+            <img src="\${selectedVariant.img}" alt="\${p.title} — main"/>
+            \${(p.images.slice(0,3)).map(src=>`<img src="${src}" alt="${p.title} alt image"/>`).join('')}
+          </div>
+          <div class="variant-thumbs reveal" id="var-thumbs"></div>
+        <div class="reveal" style="margin:.4rem 0;"><button class="btn ghost" id="shuffle-photo"><i class="ri-shuffle-line"></i> Shuffle free photo</button></div>
+        <div class="variant-thumbs reveal" id="var-thumbs-dup">
+            \${p.variants.map(v=>`<img src="${v.img}" data-variant="${v.name}" class="\${v.name===selectedVariant.name?'active':''}" title="${v.name}"/>`).join('')}
+          </div>
+        </div>
+        <div class="meta">
+          <h1 class="reveal">\${p.title}</h1>
+          <div class="muted reveal"><i class="\${p.icon}"></i> \${p.category} • by \${p.designer}</div>
+          <div class="reveal" style="margin:.4rem 0 .6rem"><span class="badge"><i class="ri-shield-check-line"></i> Hygiene seal</span> <span class="badge"><i class="ri-award-line"></i> Designer verified</span></div>
+          <div class="tiers reveal">\${p.rental_tiers.map(tierBtn).join('')}</div>
+          <p class="muted reveal">Fit notes: \${p.fit_notes}</p>
+
+          <div class="reveal" style="margin:.4rem 0">
+            <label class="muted">Choose size</label><br/>
+            <select id="sel-size">\${p.sizes.map(s=>`<option value="${s}">${s}</option>`).join('')}</select>
+            <button class="btn icon" id="btn-size"><i class="ri-ruler-2-line"></i></button>
+          </div>
+
+          <div class="swatches reveal" id="swatches">
+            \${(p.colors||[]).map((c,idx)=>`<div class="swatch \${idx===0?'active':''}" title="${c.name}" data-color="${c.name}" style="background:${c.hex}"></div>`).join('')}
+          </div>
+
+          <div class="calendar reveal" style="margin:.8rem 0">
+            <div id="cal"></div>
+          </div>
+
+          <div class="reveal" style="display:flex;gap:.5rem">
+            <button class="btn" id="btn-add"><i class="ri-add-line"></i> Add to trunk</button>
+            <a href="trunk.html" class="btn ghost"><i class="ri-shopping-bag-3-line"></i> Go to trunk</a>
+            <button class="btn icon" id="btn-fav" title="Favourite"><i class="ri-heart-3-line"></i></button>
+          </div>
+
+          <div class="muted" style="margin-top:.6rem">Refundable deposit: ₹\${p.deposit}</div>
+        </div>
+      \`;
+
+      // interactions
+      $('#btn-size').onclick = ()=> $('#size-modal').classList.add('show');
+      $('#close-size').onclick = ()=> $('#size-modal').classList.remove('show');
+      $('#btn-fav').onclick = ()=> toggleFav(p.id);
+      $('#btn-share').onclick = ()=> shareProduct(p);
+
+      $$('.tier').forEach(el=> el.onclick = ()=>{
+        selectedTier = p.rental_tiers.find(t=>t.days===Number(el.getAttribute('data-days')));
+        render();
+      });
+
+      const varWrap = $('#var-thumbs-dup');
+      varWrap.addEventListener('click', (e)=>{
+        const src = e.target.getAttribute('src');
+        const vname = e.target.getAttribute('data-variant');
+        if(src && vname){
+          selectedVariant = p.variants.find(v=>v.name===vname);
+          render();
+        }
+      });
+      const sw = $('#swatches');
+      $('#shuffle-photo').onclick = ()=>{ selectedVariant = {...selectedVariant, img: `https://source.unsplash.com/900x900/?${encodeURIComponent(p.category+', wedding')}&sig=${Date.now()}`}; render(); };
+      if(sw){ sw.onclick = (e)=>{ const el=e.target.closest('.swatch'); if(el){ $$('.swatch', sw).forEach(s=>s.classList.remove('active')); el.classList.add('active'); selectedColor = (p.colors||[]).find(c=>c.name===el.getAttribute('data-color')); } } }
+
+      const cal = new MiniCalendar({
+        el: $('#cal'),
+        blocked: p.blocked_dates || [],
+        partial: p.partial_dates || [],
+        onSelect: (d)=>{ window._selectedDate = d; }
+      });
+
+      $('#btn-add').onclick = ()=>{
+        const size = $('#sel-size').value;
+        if(!window._selectedDate){ toast('Pick an event date from calendar'); return; }
+        addToTrunk(p.id, {days: selectedTier.days, size, color: selectedColor?.name, variant: selectedVariant?.name, date: window._selectedDate});
+      };
+    }
+
+    render();
+  </script>
+
+  <div class="container tiny muted" style="padding-bottom:1rem">
+    Product photos via <a href="https://unsplash.com/license" target="_blank" rel="noopener">Unsplash</a> (free license). Images are illustrative.
+  </div>
+
+</body>
+</html>

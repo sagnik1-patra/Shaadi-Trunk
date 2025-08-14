@@ -1,0 +1,144 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Try-On Trunk — ShaadiTrunk</title>
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+  <header class="header">
+    <div class="container bar">
+      <div class="brand"><span class="logo">✨</span><span class="name">Shaadi<span class="accent">Trunk</span></span></div>
+      <nav class="actions">
+        <a class="btn ghost" href="browse.html"><i class="ri-compass-3-line"></i> Browse more</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container section">
+    <h2>Your Try-On Trunk <span class="muted">(max 5 items)</span></h2>
+    <div class="trunk-list" id="trunk-list"></div>
+
+    <div class="section">
+      <h3>Schedule home try-on (24h)</h3>
+      <div class="slot">
+        <label>City
+          <select id="city">
+            <option>Mumbai</option><option>Delhi</option><option>Bengaluru</option><option>Hyderabad</option><option>Chennai</option><option>Pune</option>
+          </select>
+        </label>
+        <label>Date <input type="date" id="slot-date"/></label>
+        <label>Time window
+          <select id="slot-window">
+            <option>10am–12pm</option><option>12pm–2pm</option><option>2pm–4pm</option><option>4pm–6pm</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Measurements (optional)</h3>
+      <div class="slot">
+        <input id="m-bust" placeholder="Bust (inches)" type="number" min="28" max="50"/>
+        <input id="m-waist" placeholder="Waist (inches)" type="number" min="22" max="46"/>
+        <input id="m-hip" placeholder="Hip (inches)" type="number" min="30" max="54"/>
+        <input id="m-height" placeholder="Height (cm)" type="number" min="140" max="200"/>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Apply coupon</h3>
+      <div class="slot">
+        <input id="coupon" placeholder="Have a code? e.g., SHAADI10"/>
+        <button class="btn" id="apply-coupon"><i class="ri-coupon-3-line"></i> Apply</button>
+        <span class="muted" id="coupon-msg"></span>
+      </div>
+    </div>
+
+    <div class="summary" id="summary"></div>
+
+    <div style="display:flex;justify-content:flex-end;gap:.5rem;margin-top:.8rem">
+      <button class="btn ghost" id="btn-clear"><i class="ri-delete-bin-6-line"></i> Clear trunk</button>
+      <button class="btn primary" id="btn-checkout"><i class="ri-bank-card-line"></i> Pay deposit & schedule</button>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" aria-live="polite" aria-atomic="true"></div>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    const list = document.getElementById('trunk-list');
+    const summary = document.getElementById('summary');
+    const msg = document.getElementById('coupon-msg');
+    let discount = 0;
+
+    function row(p, item){
+      const div = document.createElement('div');
+      div.className='trunk-row reveal';
+      div.innerHTML = \`
+        <img src="\${(p.variants.find(v=>v.name===item.variant)||p.variants[0]).img}" alt="\${p.title}"/>
+        <div>
+          <div><strong>\${p.title}</strong></div>
+          <div class="muted">Size: \${item.size || '—'} • Color: \${item.color || '—'} • Variant: \${item.variant || '—'}</div>
+          <div class="muted"><i class="ri-calendar-event-line"></i> Event: \${item.date || '—'} </div>
+          <div class="muted"><i class="ri-shield-check-line"></i> Deposit: ₹\${p.deposit} • Rental from ₹\${p.rental_tiers[0].price}</div>
+          <div class="qty">
+            <button class="btn icon" data-rem="\${p.id}" title="Remove"><i class="ri-close-line"></i></button>
+          </div>
+        </div>
+        <div class="price">₹\${p.deposit}</div>\`;
+      div.addEventListener('click', (e)=>{
+        if(e.target.closest('[data-rem]')){ removeFromTrunk(p.id); render(); }
+      });
+      return div;
+    }
+
+    function render(){
+      list.innerHTML='';
+      if(ST.trunk.length===0){ list.innerHTML = '<p class="muted">Your trunk is empty. Add up to 5 items from Browse.</p>'; }
+      let deposit = 0;
+      ST.trunk.forEach(it=>{ const p = findProduct(it.id); deposit += p.deposit; list.appendChild(row(p,it)); });
+      const pickup = deposit>3000 ? 0 : 149;
+      const subtotal = deposit + pickup;
+      const discounted = Math.max(0, subtotal - discount);
+      summary.innerHTML = \`
+        <div><strong>Refundable deposit:</strong> ₹\${deposit}</div>
+        <div class="muted">Pickup & return logistics: \${pickup? '₹'+pickup : 'FREE'}</div>
+        <div class="muted">Discount: \${discount? '-₹'+discount : '—'}</div>
+        <div><strong>Total today:</strong> ₹\${discounted}</div>\`;
+      updateTrunkCounter();
+    }
+    render();
+
+    document.getElementById('btn-clear').onclick = ()=>{ ST.trunk = []; ST.save(); render(); };
+    document.getElementById('btn-checkout').onclick = ()=>{
+      if(ST.trunk.length===0){ toast('Add at least one item'); return; }
+      const date = document.getElementById('slot-date').value;
+      if(!date){ toast('Choose a try-on date'); return; }
+      const order = { id: Date.now(), items:[...ST.trunk], date, window: document.getElementById('slot-window').value, city: document.getElementById('city').value,
+        measurements: { bust:$('#m-bust').value, waist:$('#m-waist').value, hip:$('#m-hip').value, height:$('#m-height').value }, discount };
+      const orders = JSON.parse(localStorage.getItem('st_orders')||'[]'); orders.push(order); localStorage.setItem('st_orders', JSON.stringify(orders));
+      ST.trunk = []; ST.save(); render();
+      toast('Deposit paid via UPI (mock). Try-on scheduled!');
+      setTimeout(()=> location.href='index.html', 1200);
+    };
+
+    document.getElementById('apply-coupon').onclick = ()=>{
+      const code = (document.getElementById('coupon').value||'').trim().toUpperCase();
+      if(!code){ msg.textContent = 'Enter a coupon code.'; return; }
+      if(code==='SHAADI10'){ discount = 200; msg.textContent = 'SHAADI10 applied: ₹200 off deposit!'; }
+      else if(code==='TRUNKFREE'){ discount = 149; msg.textContent = 'TRUNKFREE applied: free pickup!'; }
+      else { discount = 0; msg.textContent = 'Invalid code.'; }
+      render();
+    };
+  </script>
+
+  <div class="container tiny muted" style="padding-bottom:1rem">
+    Product photos via <a href="https://unsplash.com/license" target="_blank" rel="noopener">Unsplash</a> (free license). Images are illustrative.
+  </div>
+
+</body>
+</html>

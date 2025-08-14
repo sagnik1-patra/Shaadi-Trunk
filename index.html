@@ -1,0 +1,114 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ShaadiTrunk — rent, try, sparkle ✨</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+  <header class="header">
+    <div class="container bar">
+      <div class="brand">
+        <span class="logo">✨</span><span class="name">Shaadi<span class="accent">Trunk</span></span>
+      </div>
+      <div class="search">
+        <input id="q" placeholder="Search lehenga, sherwani, jewelry..."/>
+      </div>
+      <nav class="actions">
+        <a class="btn ghost" href="browse.html"><i class="ri-compass-3-line"></i> Browse</a>
+        <a class="btn" href="trunk.html"><i class="ri-shopping-bag-3-line"></i> Trunk <span class="counter trunk-counter">0</span></a>
+      </nav>
+    </div>
+    <div class="container subnav">
+      <a class="chip" href="browse.html?cat=Lehenga"><i class="ri-flower-line"></i> Lehenga</a>
+      <a class="chip" href="browse.html?cat=Sherwani"><i class="ri-shirt-line"></i> Sherwani</a>
+      <a class="chip" href="browse.html?cat=Gown"><i class="ri-star-sparkle-line"></i> Gown</a>
+      <a class="chip" href="browse.html?cat=Jewelry"><i class="ri-gemini-line"></i> Jewelry</a>
+      <a class="chip" href="browse.html?city=Mumbai"><i class="ri-map-pin-2-line"></i> Mumbai</a>
+      <a class="chip" href="browse.html?city=Delhi"><i class="ri-map-pin-2-line"></i> Delhi</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container hero-inner">
+      <div class="reveal">
+        <h1>Rent designer outfits. Try at home. Shine at the event.</h1>
+        <p>Pick styles, get a home try-on trunk for 24 hours, choose what you love — delivered altered & ready.</p>
+        <div style="display:flex;gap:.6rem;margin-top:.6rem">
+          <a class="btn primary" href="browse.html"><i class="ri-sparkling-2-line"></i> Start browsing</a>
+          <a class="btn ghost" href="trunk.html"><i class="ri-shopping-bag-3-line"></i> View trunk <span class="counter trunk-counter">0</span></a>
+        </div>
+        <div class="kv" style="margin-top:1rem">
+          <div class="reveal"><h3><i class="ri-home-8-line"></i> Home Try-On</h3><p class="muted">5 items • refundable deposit • free pickup next day</p></div>
+          <div class="reveal"><h3><i class="ri-scissors-2-line"></i> Alterations</h3><p class="muted">Tailor-on-call options during try-on</p></div>
+        </div>
+      </div>
+      <picture class="reveal">
+        <source srcset="https://images.unsplash.com/photo-1618221510645-6d1b800e9a7d?w=1400&q=80" media="(min-width: 768px)">
+        <img src="https://images.unsplash.com/photo-1618221510645-6d1b800e9a7d?w=900&q=80" alt="Wedding outfits collage"/>
+      </picture>
+    </div>
+  </section>
+
+  <section class="container section">
+    <h2 class="reveal">Trending this week</h2>
+    <div class="grid" id="home-grid"></div>
+  </section>
+
+  <footer class="footer">
+    <div class="container grid">
+      <div>
+        <div class="brand"><span class="logo">✨</span><span class="name">Shaadi<span class="accent">Trunk</span></span></div>
+        <p class="muted">Cleaner, greener, and far cheaper than buying. Built for India’s wedding season.</p>
+      </div>
+      <div><strong>Help</strong><br/><a href="#">How rentals work</a><br/><a href="#">Returns & hygiene</a></div>
+      <div><strong>Company</strong><br/><a href="#">About</a><br/><a href="#">Designer partners</a></div>
+    </div>
+  </footer>
+
+  <div class="container tiny muted" style="padding-bottom:1rem">
+    Product photos via <a href="https://unsplash.com/license" target="_blank" rel="noopener">Unsplash</a> (free license). Images are illustrative.
+  </div>
+
+
+  <div id="toast" class="toast" aria-live="polite" aria-atomic="true"></div>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // Populate trending with fav & add buttons
+    const grid = document.getElementById('home-grid');
+    (INVENTORY.slice(0,4)).forEach(p=>{
+      const card = document.createElement('div');
+      card.className='card reveal';
+      const favActive = ST.favs.includes(p.id) ? 'active' : '';
+      card.innerHTML = \`
+        <div class="media">
+          <img src="\${p.variants[0].img}" alt="\${p.title}"/>
+          <button class="fav \${favActive}" data-fav="\${p.id}" title="Favourite"><i class="ri-heart-3-line"></i></button>
+        </div>
+        <div class="body">
+          <div class="title">\${p.title}</div>
+          <div class="sub"><i class="\${p.icon}"></i> \${p.category} • by \${p.designer}</div>
+          <div class="foot">
+            <span class="price">from ₹\${p.rental_tiers[0].price}</span>
+            <div style="display:flex;gap:.4rem">
+              <a class="btn ghost" href="product.html?id=\${p.id}"><i class="ri-eye-line"></i> View</a>
+              <button class="btn" data-add="\${p.id}"><i class="ri-add-line"></i> Add</button>
+            </div>
+          </div>
+        </div>\`;
+      card.addEventListener('click', (e)=>{
+        if(e.target.closest('[data-add]')){ addToTrunk(p.id); }
+        if(e.target.closest('[data-fav]')){ toggleFav(p.id); card.querySelector('[data-fav]').classList.toggle('active'); }
+      });
+      grid.appendChild(card);
+    });
+  </script>
+</body>
+</html>
